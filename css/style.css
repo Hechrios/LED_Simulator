@@ -1335,9 +1335,26 @@ body.fs-mode .exit-fs { display: inline-flex; }
 
 /* ================= 移动端 / 触屏适配 ================= */
 
-/* 手机浏览器地址栏会让 100vh 不等于可视高度，dvh 才是 */
+/* 桌面端用 dvh 抵掉浏览器 UI 导致的高度误差。
+   ⚠ 必须限定 min-width：这条排在 ≤1080 的媒体查询之后，不限定宽度的话
+   会把手机纵向布局的 height:auto 覆盖成整屏高 —— 两栏被压扁、内容互相叠。 */
 @supports (height: 100dvh) {
-  .app { height: 100dvh; }
+  @media (min-width: 1081px) {
+    .app { height: 100dvh; }
+  }
+}
+
+/* 纵向堆叠布局下必须是自然高度，否则 .rail__body 的 overflow:visible 会让两栏内容重叠 */
+@media (max-width: 1080px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .rail { min-height: 0; }
+  .rail__body { overflow: visible; }
 }
 
 /* 触屏没有 hover：靠 hover 才显形的按钮必须常显，点击区域也要加大 */
@@ -1357,7 +1374,15 @@ body.fs-mode .exit-fs { display: inline-flex; }
 @media (max-width: 680px) {
   .stage { height: 48vh; min-height: 300px; }
   .stage__top { height: 46px; padding: 0 14px; gap: 10px; }
-  .stage__title { font-size: 12px; letter-spacing: 0.06em; }
+  .id-block { display: none; }
+  .stage__title {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .theme-switch { white-space: nowrap; }
   .clock { display: none; }
   .stage__field { padding: 14px 14px 18px; }
   .device__bezel { padding: 10px 10px 8px; }
