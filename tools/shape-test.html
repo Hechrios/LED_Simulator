@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="night">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>阿拉伯 / 维吾尔 连写与字形覆盖检查</title>
+<link rel="stylesheet" href="../css/style.css" />
+<style>
+  /* 覆盖主样式表的应用布局：index.html 那套是 html/body 100% 高 + overflow:hidden，
+     本页直接复用会把下半截裁掉，拖不动。 */
+  html, body {
+    height: auto !important;
+    min-height: 100%;
+    overflow: auto !important;
+  }
+
+  body {
+    margin: 0;
+    padding: 18px 20px 80px;
+    background: #0f110e;
+    color: #eef1e8;
+    font-family: var(--font-ui, system-ui, sans-serif);
+  }
+
+  /* 文本很长时点阵画布比屏幕宽，给它一个横向滚动容器 */
+  .preview-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+  h1 { font-size: 15px; letter-spacing: 0.08em; margin: 0 0 4px; }
+  h2 { font-size: 12px; letter-spacing: 0.1em; margin: 26px 0 8px; color: #c1d8ac; }
+  p.hint { margin: 0 0 14px; font-size: 11px; color: #9aa392; line-height: 1.7; }
+  textarea {
+    width: 100%;
+    max-width: 780px;
+    height: 64px;
+    padding: 10px 12px;
+    border: 1px solid rgba(238, 241, 232, 0.22);
+    background: #161a14;
+    color: #eef1e8;
+    font-family: var(--font-ui, system-ui, sans-serif);
+    font-size: 16px;
+    direction: rtl;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+  .row button {
+    padding: 6px 12px;
+    border: 1px solid rgba(238, 241, 232, 0.22);
+    background: transparent;
+    color: #c1d8ac;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .row button:hover { border-color: #c1d8ac; }
+  canvas#preview {
+    background: #050604;
+    border: 1px solid rgba(238, 241, 232, 0.18);
+    image-rendering: pixelated;
+  }
+  table { border-collapse: collapse; font-size: 11px; }
+  th, td {
+    padding: 3px 9px;
+    border-bottom: 1px solid rgba(238, 241, 232, 0.1);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  th { color: #9aa392; font-weight: 400; letter-spacing: 0.06em; }
+  td.code { font-family: var(--font-mono, monospace); color: #c1d8ac; }
+  .grid { display: flex; flex-wrap: wrap; gap: 6px; max-width: 900px; }
+  .cell {
+    width: 62px;
+    padding: 6px 0 4px;
+    border: 1px solid rgba(238, 241, 232, 0.16);
+    background: #161a14;
+    text-align: center;
+  }
+  .cell canvas { display: block; margin: 0 auto; }
+  .cell span {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--font-mono, monospace);
+    font-size: 9px;
+    color: #9aa392;
+    letter-spacing: 0.02em;
+  }
+  .cell.miss { border-color: #d4674f; }
+  .cell.miss span { color: #d4674f; }
+  .summary { font-size: 12px; margin: 10px 0 0; }
+  .summary b { color: #d4674f; }
+  .ok { color: #4dff7a; }
+
+  .join-ctl { font-size: 11px; color: #9aa392; }
+  .join-ctl input[type="range"] { width: 120px; accent-color: #c1d8ac; }
+  .join-ctl .num {
+    min-width: 18px;
+    font-family: var(--font-mono, monospace);
+    color: #c1d8ac;
+    text-align: center;
+  }
+  .hint-inline { color: #6d7668; }
+</style>
+</head>
+<body>
+
+<h1>阿拉伯 / 维吾尔 连写与字形覆盖检查</h1>
+<p class="hint">
+  这个页面不依赖 server 之外的东西：只加载 <code>../css/style.css</code>（三份 Unifont）和两个 JS。
+  用 <code>tools/serve.mjs</code> 打开更稳（<code>file://</code> 下字体可能被 CORS 拦住，那时字形会全部退化成系统宋体）。
+</p>
+
+<textarea id="txt" spellcheck="false">مەن كىتابخانىغا بارىمەن</textarea>
+
+<div class="row">
+  <button id="btn-uyghur" type="button">维吾尔文样例</button>
+  <button id="btn-arabic" type="button">阿拉伯文样例</button>
+  <button id="btn-urdu" type="button">乌尔都文样例</button>
+  <button id="btn-refresh" type="button">重新检测</button>
+</div>
+
+<h2>1 · 点阵预览（和 index.html 走同一条管线）</h2>
+<div class="preview-wrap"><canvas id="preview" width="816" height="96"></canvas></div>
+<p class="summary" id="preview-note"></p>
+
+<p class="hint">
+  连写的字母之间**不留字间距**（阿拉伯字母共用基线笔画）；
+  Unicode 没编码的形（如 <code>ى</code> 的词中形）由「借同骨架字母的同位形 + 去掉孤点」
+  自动补出，第 2 节里标为「借形去点」。
+</p>
+
+<h2>2 · 连写轨迹（输入 → 输出码位）</h2>
+<div class="row"><table id="trace-in"></table><table id="trace-out"></table></div>
+
+<h2>3 · 字形覆盖（红框 = 当前 Unifont 里没有这个码位）</h2>
+<p class="hint">红框的码位会被浏览器悄悄换成别的字体来画，所以点阵会「花」——这就是维吾尔文看起来错乱的原因。</p>
+<p class="summary" id="cover-note"></p>
+<div class="grid" id="grid"></div>
+
+<script src="../js/font16.js"></script>
+<script src="../js/text.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var FAMILY = 'LEDUniSC';
+  var NOTDEF = '\uFFFF';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var samples = {
+    uyghur: 'مەن كىتابخانىغا بارىمەن',
+    arabic: 'العربية 123 مرحبا',
+    urdu: 'میں کتاب خانے جا رہا ہوں'
+  };
+
+  /* ---------- 字形覆盖探测：和 U+FFFF（不存在的码位）画出同一坨就是缺 ---------- */
+  var probe = document.createElement('canvas');
+  probe.width = 48;
+  probe.height = 48;
+  var pctx = probe.getContext('2d', { willReadFrequently: true });
+  var sigCache = Object.create(null);
+
+  function signature(ch) {
+    if (sigCache[ch] !== undefined) { return sigCache[ch]; }
+
+    pctx.clearRect(0, 0, 48, 48);
+    pctx.font = '32px "' + FAMILY + '"';
+    pctx.textAlign = 'left';
+    pctx.textBaseline = 'alphabetic';
+    pctx.fillStyle = '#ffffff';
+    pctx.fillText(ch, 2, 38);
+
+    var data = pctx.getImageData(0, 0, 48, 48).data;
+    var len = data.length;
+    var s = 0;
+    var ink = 0;
+    for (var i = 3; i < len; i += 4) {
+      var a = data[i];
+      s = (s * 33 + a) | 0;
+      if (a > 40) { ink += 1; }
+    }
+
+    sigCache[ch] = { sig: s, ink: ink };
+    return sigCache[ch];
+  }
+
+  function covered(ch) {
+    /* 空格 / 制表符本来就没有墨迹，不能按「画不出东西」判成缺字形 */
+    if (ch === ' ' || ch === '\t' || ch === '\u00a0' || ch === '\u3000') { return true; }
+
+    var a = signature(ch);
+    var b = signature(NOTDEF);
+    if (a.ink === 0) { return false; }
+    return a.sig !== b.sig;
+  }
+
+  function isBlankCode(cp) {
+    return cp === 0x20 || cp === 0x09 || cp === 0xa0 || cp === 0x3000;
+  }
+
+  function hex(cp) {
+    return 'U+' + ('0000' + cp.toString(16).toUpperCase()).slice(-4);
+  }
+
+  /* ---------- 渲染 ---------- */
+  function drawPreview(lay) {
+    var canvas = $('preview');
+    var cols = lay.cols;
+    var S = 5;
+    var rows = 16;
+
+    canvas.width = Math.max(1, cols.length) * S;
+    canvas.height = rows * S;
+    canvas.style.width = canvas.width + 'px';
+
+    var g = canvas.getContext('2d', { alpha: false });
+    g.fillStyle = '#050604';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+
+    g.fillStyle = '#ffe11a';
+    for (var x = 0; x < cols.length; x++) {
+      var col = cols[x];
+      for (var y = 0; y < rows; y++) {
+        if (!col[y]) { continue; }
+        g.fillRect(x * S + 1, y * S + 1, S - 2, S - 2);
+      }
+    }
+  }
+
+  function fillTable(el, head, rows) {
+    var html = '<tr><th>' + head.join('</th><th>') + '</th></tr>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<tr>';
+      for (var k = 0; k < rows[i].length; k++) {
+        html += '<td class="' + (k === 0 ? 'code' : '') + '">' + rows[i][k] + '</td>';
+      }
+      html += '</tr>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderGrid(codes) {
+    var grid = $('grid');
+    grid.innerHTML = '';
+
+    var missing = [];
+
+    for (var i = 0; i < codes.length; i++) {
+      var cp = codes[i];
+      var ch = String.fromCharCode(cp);
+      var ok = covered(ch);
+
+      var cell = document.createElement('div');
+      cell.className = 'cell' + (ok ? '' : ' miss');
+
+      var c = document.createElement('canvas');
+      c.width = 44;
+      c.height = 44;
+      var cg = c.getContext('2d');
+      cg.font = '30px "' + FAMILY + '"';
+      cg.textAlign = 'center';
+      cg.textBaseline = 'middle';
+      cg.fillStyle = ok ? '#eef1e8' : '#d4674f';
+      cg.fillText(ch, 22, 23);
+      cell.appendChild(c);
+
+      var label = document.createElement('span');
+      label.textContent = hex(cp);
+      cell.appendChild(label);
+
+      grid.appendChild(cell);
+
+      if (!ok) { missing.push(hex(cp)); }
+    }
+
+    var note = $('cover-note');
+    if (missing.length) {
+      note.innerHTML = '缺 <b>' + missing.length + '</b> / ' + codes.length + ' 个：<b>' +
+        missing.join(' ') + '</b>';
+    } else {
+      note.innerHTML = '<span class="ok">全部 ' + codes.length + ' 个码位都有字形。</span>';
+    }
+  }
+
+  /* ---------- 主流程 ---------- */
+  function run() {
+    var text = $('txt').value;
+
+    /* 连写轨迹：输入一侧 */
+    var chars = Array.from(text);
+    var inRows = [];
+    for (var i = 0; i < chars.length; i++) {
+      var cp = chars[i].codePointAt(0);
+      var t = window.LEDText._internals.jointType(cp);
+      inRows.push([hex(cp), chars[i], t]);
+    }
+    fillTable($('trace-in'), ['输入码位', '字形', '连接类型'], inRows);
+
+    /* 连写轨迹：输出一侧 */
+    var shaped = window.LEDText._internals.shapeArabic(chars);
+    var outRows = [];
+    var codes = [];
+    var seen = Object.create(null);
+
+    for (var k = 0; k < shaped.length; k++) {
+      var ocp = shaped[k].ch.codePointAt(0);
+      var isForm = ocp >= 0xfb50 && ocp <= 0xfeff;
+      var kind = shaped[k].synthKind === 'stroke' ? '叠加连接笔画'
+        : (shaped[k].synthKind === 'strip' ? '借形去点' : (isForm ? '表现形' : '基础形'));
+      outRows.push([hex(ocp), shaped[k].ch, kind]);
+      if (!seen[ocp] && !isBlankCode(ocp)) { seen[ocp] = 1; codes.push(ocp); }
+    }
+    fillTable($('trace-out'), ['输出码位', '字形', '类型'], outRows);
+
+    /* 点阵预览 + 覆盖表 */
+    var lay;
+    try {
+      lay = window.LEDText.layout(text);
+      drawPreview(lay);
+      $('preview-note').textContent =
+        '墨迹 ' + lay.inkWidth + ' 列 / 字框 ' + lay.width + ' 列 · ' +
+        (lay.rtl ? 'RTL' : 'LTR') + (lay.arabic ? ' · 已连写' : '');
+    } catch (err) {
+      $('preview-note').textContent = '预览失败：' + err.message;
+    }
+
+    renderGrid(codes);
+  }
+
+  /* 用户实测出问题的那句「ياخشىمۇسىلەر!」。
+     用码位转义写，避免源码里的双向字符被编辑器/管道搞乱。 */
+  var UYGHUR_HELLO = '\u064A\u0627\u062E\u0634\u0649\u0645\u06C7\u0633\u0649\u0644\u06D5\u0631!';
+
+  var ready = false;
+
+  function boot() {
+    var load = (document.fonts && document.fonts.load)
+      ? document.fonts.load('16px "' + FAMILY + '"')
+      : Promise.resolve();
+
+    function start() {
+      ready = true;
+      $('txt').value = UYGHUR_HELLO;
+      run();
+    }
+
+    load.then(function () {
+      if (window.LEDFont) { window.LEDFont.setFamily('"' + FAMILY + '"'); }
+      start();
+    }, start);
+  }
+
+  $('btn-uyghur').addEventListener('click', function () { $('txt').value = samples.uyghur; run(); });
+  $('btn-arabic').addEventListener('click', function () { $('txt').value = samples.arabic; run(); });
+  $('btn-urdu').addEventListener('click', function () { $('txt').value = samples.urdu; run(); });
+  $('btn-refresh').addEventListener('click', function () { sigCache = Object.create(null); run(); });
+  $('txt').addEventListener('input', function () { if (ready) { run(); } });
+
+  boot();
+})();
+</script>
+</body>
+</html>

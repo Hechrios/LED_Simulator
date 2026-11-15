@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>阿拉伯文连写自检 · LED 模拟器</title>
+<style>
+  :root {
+    --bg: #10151a;
+    --panel: #161d24;
+    --line: #26313a;
+    --fg: #d7e0e6;
+    --dim: #8a9aa6;
+    --ok: #c1d8ac;
+    --bad: #ff7a6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 32px 48px;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.6 "Segoe UI", "Noto Sans SC", system-ui, sans-serif;
+  }
+  h1 { font-size: 18px; font-weight: 600; letter-spacing: .02em; margin: 0 0 4px; }
+  p.sub { margin: 0 0 22px; color: var(--dim); font-size: 13px; }
+  #summary {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 8px 16px; border-radius: 8px; margin-bottom: 20px;
+    border: 1px solid var(--line); background: var(--panel);
+    font-weight: 600;
+  }
+  #summary.pass { color: var(--ok); border-color: #3c5233; }
+  #summary.fail { color: var(--bad); border-color: #5c3a34; }
+  table { border-collapse: collapse; width: 100%; max-width: 1100px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  td.mark { width: 44px; font-weight: 700; }
+  tr.ok td.mark { color: var(--ok); }
+  tr.bad td.mark { color: var(--bad); }
+  tr.bad { background: rgba(255, 122, 107, .06); }
+  code {
+    font: 12px/1.5 "Cascadia Mono", Consolas, monospace;
+    background: #0c1116; border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px; color: #a8c8e8;
+  }
+  .ar { font-size: 17px; }
+  .diff-bad { color: var(--bad); }
+  .diff-ok { color: var(--dim); }
+  footer { margin-top: 26px; color: var(--dim); font-size: 12px; max-width: 1100px; }
+</style>
+</head>
+<body>
+
+<h1>阿拉伯文连写自检</h1>
+<p class="sub">
+  纯逻辑断言：只加载 <code>js/text.js</code>，不碰字体与 canvas，所以 <b>file:// 直接双击就能跑</b>。
+  断言的是「逻辑序上的表现形式码位」，即 U+FE70–FEFF 的 isolated / final / initial / medial 选择是否与 Unicode 连接规则一致。
+</p>
+
+<div id="summary">运行中…</div>
+<table>
+  <thead>
+    <tr><th></th><th>用例</th><th>输入</th><th>期望（逻辑序）</th><th>实际</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<footer id="foot"></footer>
+
+<script src="../js/text.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var out = document.getElementById('rows');
+  var summary = document.getElementById('summary');
+  var foot = document.getElementById('foot');
+
+  var I = window.LEDText && window.LEDText._internals;
+  if (!I) {
+    summary.className = 'fail';
+    summary.textContent = '✗ 未能加载 js/text.js（缺 _internals 导出）';
+    return;
+  }
+
+  function hex(cp) { return 'U+' + cp.toString(16).toUpperCase().padStart(4, '0'); }
+  function list(arr) { return arr.map(hex).join(' '); }
+
+  /* 逻辑序：逐字形的表现形式码位 */
+  function shape(str) {
+    return I.shapeArabic(Array.from(str)).map(function (it) { return it.ch.codePointAt(0); });
+  }
+
+  var cases = [
+    {
+      name: '单字母 → 孤立形',
+      input: 'ب',
+      expect: [0xFE8F]
+    },
+    {
+      name: '双字母 → 词首 + 词尾',
+      input: 'بب',
+      expect: [0xFE91, 0xFE90]
+    },
+    {
+      name: '三字母 → 词首 + 词中 + 词尾',
+      input: 'بيت',
+      expect: [0xFE91, 0xFEF4, 0xFE96]
+    },
+    {
+      name: 'لام-ألف 连字（开头 → 孤立形）',
+      input: 'لا',
+      expect: [0xFEFB]
+    },
+    {
+      name: 'لام-ألف 连字（承接前字 → 词尾形）',
+      input: 'بلا',
+      expect: [0xFE91, 0xFEFC]
+    },
+    {
+      name: '连字夹在词中',
+      input: 'سلام',
+      expect: [0xFEB3, 0xFEFC, 0xFEE1]
+    },
+    {
+      name: '不连接字母（ر）后面的字母必须回到词首形',
+      input: 'مرحبا',
+      expect: [0xFEE3, 0xFEAE, 0xFEA3, 0xFE92, 0xFE8E]
+    },
+    {
+      name: 'العربية 全词',
+      input: 'العربية',
+      expect: [0xFE8D, 0xFEDF, 0xFECC, 0xFEAE, 0xFE91, 0xFEF4, 0xFE94]
+    },
+    {
+      name: '音符（ُ ）被丢弃，字母不受影响',
+      input: '\u0628\u064F',
+      expect: [0xFE8F]
+    },
+    {
+      name: '同一字母的两种形不同（词尾 ≠ 词首）',
+      input: 'سب',
+      expect: [0xFEB3, 0xFE90]
+    }
+  ];
+
+  var pass = 0;
+  var fail = 0;
+
+  cases.forEach(function (c) {
+    var actual;
+    var err = null;
+    try {
+      actual = shape(c.input);
+    } catch (e) {
+      err = e;
+    }
+
+    var ok = !err &&
+      actual.length === c.expect.length &&
+      actual.every(function (v, i) { return v === c.expect[i]; });
+
+    ok ? pass++ : fail++;
+
+    var tr = document.createElement('tr');
+    tr.className = ok ? 'ok' : 'bad';
+
+    var actualText = err ? ('抛错：' + err.message) : list(actual);
+
+    tr.innerHTML =
+      '<td class="mark">' + (ok ? '✓' : '✗') + '</td>' +
+      '<td>' + c.name + '</td>' +
+      '<td class="ar" dir="rtl">' + c.input + ' <code>' + list(c.expect) + '</code></td>' +
+      '<td><code class="diff-ok">' + list(c.expect) + '</code></td>' +
+      '<td><code class="' + (ok ? 'diff-ok' : 'diff-bad') + '">' + actualText + '</code></td>';
+
+    out.appendChild(tr);
+  });
+
+  /* ---------- 视觉序（RTL 反序）---------- */
+  var visual = I.toVisual(I.shapeArabic(Array.from('العربية')))
+    .map(function (it) { return it.ch.codePointAt(0); })
+    .reverse();     /* 反回来与期望比较，便于阅读 */
+
+  var visualOk = visual.join(',') === cases[7].expect.join(',');
+  visualOk ? pass++ : fail++;
+
+  var tr2 = document.createElement('tr');
+  tr2.className = visualOk ? 'ok' : 'bad';
+  tr2.innerHTML =
+    '<td class="mark">' + (visualOk ? '✓' : '✗') + '</td>' +
+    '<td>视觉序 = 逻辑序整体反转（RTL 显示方向）</td>' +
+    '<td class="ar" dir="rtl">العربية</td>' +
+    '<td><code class="diff-ok">反转后回到 ' + list(cases[7].expect) + '</code></td>' +
+    '<td><code class="' + (visualOk ? 'diff-ok' : 'diff-bad') + '">' + list(visual) + '</code></td>';
+  out.appendChild(tr2);
+
+  /* ---------- 分段：数字块是独立 LTR run ---------- */
+  var runs = I.splitRuns(Array.from('العربية 123'));
+  var runsOk = runs.length === 2 && runs[0].dir === 'rtl' && runs[1].dir === 'ltr' &&
+    runs[1].chars.join('') === '123';
+  runsOk ? pass++ : fail++;
+
+  var tr3 = document.createElement('tr');
+  tr3.className = runsOk ? 'ok' : 'bad';
+  tr3.innerHTML =
+    '<td class="mark">' + (runsOk ? '✓' : '✗') + '</td>' +
+    '<td>分段：阿拉伯文段 + 独立数字段</td>' +
+    '<td class="ar" dir="rtl">العربية 123</td>' +
+    '<td><code class="diff-ok">rtl(…) + ltr(123)</code></td>' +
+    '<td><code class="' + (runsOk ? 'diff-ok' : 'diff-bad') + '">' +
+      runs.map(function (r) { return r.dir + '(' + r.chars.join('') + ')'; }).join(' ') +
+    '</code></td>';
+  out.appendChild(tr3);
+
+  /* ---------- 基方向 ---------- */
+  var dirCases = [
+    ['العربية 123', 'rtl'],
+    ['123 العربية', 'rtl'],
+    ['Hello', 'ltr'],
+    ['中文 ABC', 'ltr']
+  ];
+
+  dirCases.forEach(function (dc) {
+    var got = I.baseDirection(Array.from(dc[0]));
+    var ok = got === dc[1];
+    ok ? pass++ : fail++;
+
+    var tr = document.createElement('tr');
+    tr.className = ok ? 'ok' : 'bad';
+    tr.innerHTML =
+      '<td class="mark">' + (ok ? '✓' : '✗') + '</td>' +
+      '<td>基方向判定</td>' +
+      '<td class="ar">' + dc[0] + '</td>' +
+      '<td><code class="diff-ok">' + dc[1] + '</code></td>' +
+      '<td><code class="' + (ok ? 'diff-ok' : 'diff-bad') + '">' + got + '</code></td>';
+    out.appendChild(tr);
+  });
+
+  /* ---------- 汇总 ---------- */
+  var total = pass + fail;
+  summary.className = fail ? 'fail' : 'pass';
+  summary.textContent = fail
+    ? '✗ ' + fail + ' 项未通过 / 共 ' + total + ' 项'
+    : '✓ 全部通过（' + total + ' 项）';
+
+  document.title = (fail ? '✗ ' : '✓ ') + '阿拉伯文自检 ' + pass + '/' + total;
+
+  foot.textContent = '注：本页只验证连写与方向，不验证字模像素 —— 后者需要 Unifont 加载，请用 tools/glyph-inspect.html 或主界面检查。';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="night">
+<head>
+<meta charset="utf-8" />
+<title>字模检视 · Unifont 16×16</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 22px 26px 60px;
+    background: #0d0f0c; color: #eef1e8;
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
+  h1 { font-size: 13px; letter-spacing: .18em; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 11px; color: #8b957f; letter-spacing: .08em; margin-bottom: 16px; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  input[type=text] {
+    width: 420px; padding: 8px 10px; background: #141810;
+    border: 1px solid #333d2b; color: #eef1e8; font-size: 13px; outline: none;
+  }
+  input[type=text]:focus { border-color: #c1d8ac; }
+  button {
+    padding: 7px 12px; background: transparent; color: #9aa392;
+    border: 1px solid #333d2b; font-size: 11px; cursor: pointer;
+  }
+  button.on { background: #c1d8ac; border-color: #c1d8ac; color: #16200f; font-weight: 600; }
+  label { font-size: 11px; color: #9aa392; display: flex; gap: 6px; align-items: center; }
+  input[type=range] { width: 130px; accent-color: #c1d8ac; }
+  .grid { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .cell canvas { display: block; background: #050604; border: 1px solid #2a3222; }
+  .cell span { font-size: 10px; color: #8b957f; font-family: Consolas, monospace; }
+  .line { margin-top: 6px; }
+  .line canvas { display: block; background: #050604; border: 1px solid #2a3222; }
+  .meta { margin-top: 18px; font-family: Consolas, monospace; font-size: 11px; color: #7b8574; line-height: 1.9; }
+  .warn { color: #d9a24f; }
+  h2 { font-size: 11px; letter-spacing: .16em; color: #9aa392; font-weight: 600; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+  <h1>字模检视 / GLYPH INSPECTOR</h1>
+  <div class="sub">Unifont 16 × 16 点阵 · 与主程序共用 js/fonts.js · font16.js · text.js</div>
+
+  <div class="bar">
+    <button data-variant="sc" class="on">大陆</button>
+    <button data-variant="tc">台湾</button>
+    <button data-variant="jp">日本</button>
+    <input id="txt" type="text" value="公交地铁 103路 火车站→高铁站  العربية" maxlength="60" />
+    <label>缩放 <input id="zoom" type="range" min="4" max="20" step="1" value="10" /></label>
+    <label>基线 <input id="base" type="range" min="-4" max="4" step="1" value="0" /></label>
+  </div>
+
+  <h2>整行排版（与主程序一致：RTL 分段 + 连写 + 1 点字间距）</h2>
+  <div class="line"><canvas id="line"></canvas></div>
+
+  <h2 style="margin-top:24px">逐字字模</h2>
+  <div class="grid" id="grid"></div>
+
+  <div class="meta" id="meta"></div>
+
+  <script src="../js/fonts.js"></script>
+  <script src="../js/font16.js"></script>
+  <script src="../js/text.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var txt = document.getElementById('txt');
+    var zoom = document.getElementById('zoom');
+    var grid = document.getElementById('grid');
+    var meta = document.getElementById('meta');
+    var lineCanvas = document.getElementById('line');
+    var variant = 'sc';
+    var S = 10;
+
+    function drawDot(ctx, bits, w, x0, y0, s, color) {
+      ctx.fillStyle = color;
+      for (var y = 0; y < 16; y++) {
+        for (var x = 0; x < w; x++) {
+          if (bits[y * w + x]) {
+            ctx.fillRect(x0 + x * s, y0 + y * s, s, s);
+          }
+        }
+      }
+    }
+
+    function drawLine() {
+      var lay = LEDText.layout(txt.value || ' ');
+      var s = S;
+      var w = Math.max(16, lay.width) * s;
+      var h = 16 * s;
+
+      lineCanvas.width = w;
+      lineCanvas.height = h;
+      var ctx = lineCanvas.getContext('2d');
+      ctx.fillStyle = '#050604';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#ff2d1a';
+      for (var x = 0; x < lay.width; x++) {
+        var col = lay.cols[x];
+        for (var y = 0; y < 16; y++) {
+          if (col[y]) { ctx.fillRect(x * s, y * s, s, s); }
+        }
+      }
+    }
+
+    function drawCells() {
+      var chars = Array.from(txt.value || ' ');
+      while (grid.firstChild) { grid.removeChild(grid.firstChild); }
+
+      chars.forEach(function (ch) {
+        var g = LEDFont.glyph(ch);
+
+        var cell = document.createElement('div');
+        cell.className = 'cell';
+
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, g.w) * S;
+        cv.height = 16 * S;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#050604';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        drawDot(ctx, g.bits, g.w, 0, 0, S, '#c1d8ac');
+
+        var label = document.createElement('span');
+        label.textContent = ch + ' · ' + g.w + '×16';
+
+        cell.appendChild(cv);
+        cell.appendChild(label);
+        grid.appendChild(cell);
+      });
+    }
+
+    function updateAll() {
+      drawLine();
+      drawCells();
+      var lay = LEDText.layout(txt.value || ' ');
+      meta.innerHTML =
+        '字形：' + LEDFonts.variants[variant].label + ' / ' + LEDFonts.variants[variant].file + '<br>' +
+        '字体状态：' + LEDFonts.status[variant] +
+        (LEDFonts.status[variant] === 'fail' ? ' <span class="warn">（回退系统宋体，请用 tools/serve.mjs 打开）</span>' : '') + '<br>' +
+        '点阵宽度：' + lay.width + ' 点　RTL：' + (lay.rtl ? '是' : '否') +
+        '　阿拉伯连写：' + (lay.arabic ? '是' : '否');
+    }
+
+    function pick(k) {
+      variant = k;
+      Array.prototype.forEach.call(document.querySelectorAll('button[data-variant]'), function (b) {
+        b.classList.toggle('on', b.getAttribute('data-variant') === k);
+      });
+      LEDFonts.load(k).then(function () {
+        LEDFont.setFamily(LEDFonts.cssStack(k));
+        LEDFont.refresh();
+        updateAll();
+      });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-variant]'), function (b) {
+      b.addEventListener('click', function () { pick(b.getAttribute('data-variant')); });
+    });
+
+    txt.addEventListener('input', updateAll);
+    zoom.addEventListener('input', function () {
+      S = parseInt(zoom.value, 10) || 10;
+      updateAll();
+    });
+    document.getElementById('base').addEventListener('input', function () {
+      LEDFont.setFineOffset(parseInt(this.value, 10) || 0);
+      updateAll();
+    });
+
+    pick('sc');
+  })();
+  </script>
+</body>
+</html>

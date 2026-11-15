@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="night" data-ark-theme="endfield" data-ark-depth="complex">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f110e" />
+  <meta name="color-scheme" content="dark light" />
+  <title>LED 前屏模拟器 · Bus / Metro Front Sign</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- ===================== 舞台 ===================== -->
+    <main class="stage" id="stage">
+      <header class="stage__top">
+        <div class="id-block">
+          <span class="id-block__mark"></span>
+          <span class="id-block__text">LED-16 / DOT MATRIX</span>
+        </div>
+        <div class="stage__divider"></div>
+        <div class="stage__title">车辆前屏模拟</div>
+        <div class="stage__spacer"></div>
+        <div class="clock" id="stage-clock">--:--:--</div>
+        <button class="theme-switch" id="theme-btn" type="button" aria-pressed="false">
+          <span class="theme-switch__mark"></span>
+          <span id="theme-label">夜间</span>
+        </button>
+      </header>
+
+      <div class="stage__field">
+        <div class="field-rules" aria-hidden="true"></div>
+        <div class="field-id" aria-hidden="true">16<span>×16</span></div>
+        <div class="field-corner field-corner--tl" aria-hidden="true"></div>
+        <div class="field-corner field-corner--tr" aria-hidden="true"></div>
+        <div class="field-corner field-corner--bl" aria-hidden="true"></div>
+        <div class="field-corner field-corner--br" aria-hidden="true"></div>
+
+        <div class="device">
+          <div class="device__bezel">
+            <div class="device__plate">
+              <span class="plate__dot"></span>
+              <span class="plate__label">LED FRONT DISPLAY</span>
+              <span class="plate__sep"></span>
+              <span class="plate__id">D-16A</span>
+            </div>
+
+            <div class="device__window" id="device-window">
+              <div class="led-frame">
+                <canvas id="led" class="led-canvas" width="816" height="96"></canvas>
+                <div class="led-glass" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="device__foot">
+              <span id="device-meta">8 字 · 136 × 16 DOT</span>
+              <span class="device__foot-sep"></span>
+              <span id="device-mode">SCROLL</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-scale" aria-hidden="true">
+          <span>0</span><span>32</span><span>64</span><span>96</span><span>128</span>
+        </div>
+      </div>
+
+      <footer class="stage__foot">
+        <div class="stat"><span class="stat__k">MODE</span><span class="stat__v" id="stat-mode">SCROLL</span></div>
+        <div class="stat"><span class="stat__k">PANEL</span><span class="stat__v" id="stat-size">136 × 16</span></div>
+        <div class="stat"><span class="stat__k">TEXT</span><span class="stat__v" id="stat-text">0 点</span></div>
+        <div class="stat stat--note" id="stat-note">就绪</div>
+      </footer>
+
+      <button class="exit-fs" id="exit-fs" type="button"><span class="exit-fs__arrow">←</span> 返回控制台</button>
+    </main>
+
+    <!-- ===================== 控制台 01：屏幕 ===================== -->
+    <section class="rail rail--a">
+      <header class="rail__head">
+        <div class="rail__kicker">CONSOLE / 01</div>
+        <h1 class="rail__title">屏幕控制</h1>
+        <div class="rail__sub">PANEL · GLYPH · MOTION</div>
+      </header>
+
+      <div class="rail__body">
+
+        <section class="zone" style="--i:1">
+          <header class="zone__head">
+            <span class="zone__no">01</span>
+            <h2 class="zone__title">字形</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">GLYPH SET</span>
+          </header>
+
+          <div class="seg seg--font" id="font-seg">
+            <button class="seg__btn is-on" type="button" data-variant="sc">大陆<em>PRC</em></button>
+            <button class="seg__btn" type="button" data-variant="tc">台湾<em>TWN</em></button>
+            <button class="seg__btn" type="button" data-variant="jp">日本<em>JPN</em></button>
+          </div>
+
+          <p class="status-line" id="font-status">
+            <span class="status-line__dot"></span>
+            <span id="font-status-text">UNIFONT · 载入中…</span>
+          </p>
+        </section>
+
+        <section class="zone" style="--i:2">
+          <header class="zone__head">
+            <span class="zone__no">02</span>
+            <h2 class="zone__title">屏幕参数</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">PANEL</span>
+          </header>
+
+          <div class="field">
+            <div class="field__label">
+              <span>屏幕宽度</span>
+              <span class="field__hint">WIDTH</span>
+              <output class="field__value" id="chars-out">8 字</output>
+            </div>
+            <input id="chars-range" class="range" type="range" min="4" max="24" step="1" value="8" />
+            <div class="range__scale"><span>4</span><span>14</span><span>24</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field__label">
+              <span>滚动方向</span>
+              <span class="field__hint">DIRECTION</span>
+            </div>
+            <div class="seg" id="dir-seg">
+              <button class="seg__btn is-on" type="button" data-dir="left">← 向左</button>
+              <button class="seg__btn" type="button" data-dir="right">向右 →</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field__label">
+              <span>文字颜色</span>
+              <span class="field__hint">COLOR</span>
+              <output class="field__value" id="color-hex">#FFE11A</output>
+            </div>
+            <div class="swatches" id="swatches"></div>
+            <div class="color-row">
+              <input id="color-input" class="color-input" type="color" value="#ffe11a" aria-label="自定义颜色" />
+              <span class="color-row__hint">自定义色</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="zone" style="--i:3">
+          <header class="zone__head">
+            <span class="zone__no">03</span>
+            <h2 class="zone__title">动画模式</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">MOTION</span>
+          </header>
+
+          <div class="seg seg--mode" id="mode-seg">
+            <button class="seg__btn is-on" type="button" data-mode="scroll">滚动<em>SCROLL</em></button>
+            <button class="seg__btn" type="button" data-mode="jump">跳跃<em>JUMP</em></button>
+          </div>
+          <p class="note" id="mode-note">文字宽度 ≤ 屏幕宽度时，自动切换为跳跃模式。</p>
+
+          <div class="field">
+            <div class="field__label">
+              <span>滚动速度</span>
+              <span class="field__hint">SPEED</span>
+              <output class="field__value" id="speed-out">500 px/s</output>
+            </div>
+            <input id="speed-range" class="range" type="range" min="10" max="900" step="5" value="500" />
+            <div class="range__scale"><span>10</span><span>455</span><span>900</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field__label">
+              <span>跳跃间隔</span>
+              <span class="field__hint">INTERVAL</span>
+              <output class="field__value" id="jump-out">2000 ms</output>
+            </div>
+            <input id="jump-range" class="range" type="range" min="600" max="5000" step="100" value="2000" />
+            <div class="range__scale"><span>600ms</span><span>2.8s</span><span>5s</span></div>
+          </div>
+        </section>
+
+        <section class="zone zone--last" style="--i:4">
+          <header class="zone__head">
+            <span class="zone__no">04</span>
+            <h2 class="zone__title">显示</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">VIEW</span>
+          </header>
+          <button id="fs-btn" class="btn btn--wide" type="button">
+            <span>全屏显示</span><span class="kbd">F</span>
+          </button>
+          <p class="note">全屏后仅显示 LED 屏，按 <b>ESC</b> 或左上角回退按钮返回。</p>
+        </section>
+
+      </div>
+
+      <footer class="rail__foot">
+        <span class="rail__foot-dot"></span>
+        <span id="rail-a-foot">READY</span>
+      </footer>
+    </section>
+
+    <!-- ===================== 控制台 02：内容 ===================== -->
+    <section class="rail rail--b">
+      <header class="rail__head">
+        <div class="rail__kicker">CONSOLE / 02</div>
+        <h1 class="rail__title">内容与站点</h1>
+        <div class="rail__sub">TEXT · STOPS</div>
+      </header>
+
+      <div class="rail__body">
+
+        <section class="zone" style="--i:1">
+          <header class="zone__head">
+            <span class="zone__no">01</span>
+            <h2 class="zone__title">显示内容</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">TEXT</span>
+          </header>
+
+          <div class="input-wrap">
+            <input id="text-input" class="input" type="text" maxlength="80" spellcheck="false"
+                   autocomplete="off" placeholder="输入要显示的文字…" />
+            <button class="input-clear" id="text-clear" type="button" aria-label="清空">×</button>
+          </div>
+          <div class="field__foot"><span id="text-count">0</span> / 80 字 · 半角算 0.5 字 · 16 × 16 点阵</div>
+          <p class="note note--rtl" id="rtl-note">阿拉伯文自动按右到左排版并连写。</p>
+        </section>
+
+        <section class="zone zone--last" style="--i:2">
+          <header class="zone__head">
+            <span class="zone__no">02</span>
+            <h2 class="zone__title">站点列表</h2>
+            <span class="zone__rule"></span>
+            <span class="zone__en">STOPS</span>
+          </header>
+
+          <div class="seg seg--dir" id="listdir-seg">
+            <button class="seg__btn is-on" type="button" data-listdir="up">上行<em>UP</em></button>
+            <button class="seg__btn" type="button" data-listdir="down">下行<em>DOWN</em></button>
+          </div>
+
+          <div class="add-row">
+            <input id="station-input" class="input" type="text" maxlength="40" spellcheck="false"
+                   autocomplete="off" placeholder="输入站点名 / 线路文本…" />
+            <button id="station-add" class="btn btn--accent" type="button">添加</button>
+          </div>
+
+          <div class="pick-bar">
+            <label class="pick-bar__all"><input id="pick-all" type="checkbox" /><span>全选</span></label>
+            <span class="pick-bar__count" id="pick-count">0 已选</span>
+            <button id="pick-reverse" class="btn btn--ghost" type="button">倒置所选</button>
+            <button id="pick-delete" class="btn btn--ghost" type="button">删除所选</button>
+          </div>
+
+          <ul class="stations" id="station-list"></ul>
+
+          <div class="btn-grid">
+            <button id="station-copy" class="btn btn--ghost" type="button"
+                    title="把对向列表的站点按倒序复制过来">导入对向</button>
+            <button id="station-reverse" class="btn btn--ghost" type="button"
+                    title="把当前列表整体倒过来（编组内顺序不变）">倒置</button>
+            <button id="route-export" class="btn btn--ghost" type="button"
+                    title="把上下行站点导出成 JSON 文件">导出线路</button>
+            <button id="route-import" class="btn btn--ghost" type="button"
+                    title="从 JSON 文件导入线路">导入线路</button>
+          </div>
+          <input id="route-file" type="file" accept=".json,application/json" hidden />
+
+          <p class="note">
+            单击站点播放，双击把名字送进上方输入框改名；勾选可批量删除 / 倒置；
+            「组」把本站与下一站编为一组，倒置时组内顺序不变。
+          </p>
+
+          <div class="field">
+            <div class="field__label">
+              <span>播放间隔</span>
+              <span class="field__hint">AUTO INTERVAL</span>
+              <output class="field__value" id="auto-out">10 s</output>
+            </div>
+            <input id="auto-range" class="range" type="range" min="2" max="60" step="1" value="10" />
+            <div class="range__scale"><span>2s</span><span>31s</span><span>60s</span></div>
+          </div>
+
+          <div class="btn-stack">
+            <button id="next-anim" class="btn btn--wide" type="button">
+              <span>下一动画</span><span class="kbd">N</span>
+            </button>
+            <button id="autoplay" class="btn btn--wide btn--ghost" type="button">
+              <span id="autoplay-label">自动播放</span><span class="kbd">P</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <footer class="rail__foot">
+        <span class="rail__foot-dot"></span>
+        <span id="rail-b-foot">0 STOPS</span>
+      </footer>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/fonts.js"></script>
+  <script src="js/font16.js"></script>
+  <script src="js/text.js"></script>
+  <script src="js/led.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
