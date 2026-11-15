@@ -74,6 +74,10 @@
       </footer>
 
       <button class="exit-fs" id="exit-fs" type="button"><span class="exit-fs__arrow">←</span> 返回控制台</button>
+
+      <!-- 全屏（手机 / 触屏）里的前后翻页 -->
+      <button class="fs-nav fs-nav--prev" id="fs-prev" type="button" aria-label="上一动画">‹</button>
+      <button class="fs-nav fs-nav--next" id="fs-next" type="button" aria-label="下一动画">›</button>
     </main>
 
     <!-- ===================== 控制台 01：屏幕 ===================== -->
@@ -291,9 +295,14 @@
           </div>
 
           <div class="btn-stack">
-            <button id="next-anim" class="btn btn--wide" type="button">
-              <span>下一动画</span><span class="kbd">N</span>
-            </button>
+            <div class="btn-pair">
+              <button id="prev-anim" class="btn" type="button">
+                <span>上一动画</span><span class="kbd">B</span>
+              </button>
+              <button id="next-anim" class="btn" type="button">
+                <span>下一动画</span><span class="kbd">N</span>
+              </button>
+            </div>
             <button id="autoplay" class="btn btn--wide btn--ghost" type="button">
               <span id="autoplay-label">自动播放</span><span class="kbd">P</span>
             </button>

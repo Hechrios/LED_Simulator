@@ -871,6 +871,22 @@
     playStation(list[next], next);
   }
 
+  function previousAnimation() {
+    var list = state.lists[state.listDir];
+
+    if (!list.length) {
+      state.modeLocked = false;
+      rebuild();
+      toast('站点列表为空，已重新开始当前动画');
+      return;
+    }
+
+    /* 还没播过（playIndex = -1）时从头回绕到最后一站 */
+    var prev = state.playIndex - 1;
+    if (prev < 0 || prev >= list.length) { prev = list.length - 1; }
+    playStation(list[prev], prev);
+  }
+
   /* --------------------------------------------------------- 编组 / 倒置 */
   /* 按「编组」把列表切成连续块：link 为 true 表示和下一站同组 */
   function splitGroups(list) {
@@ -1281,6 +1297,7 @@
     var k = String(e.key).toLowerCase();
     if (k === 'f') { e.preventDefault(); toggleFs(); }
     if (k === 'n') { e.preventDefault(); nextAnimation(); }
+    if (k === 'b') { e.preventDefault(); previousAnimation(); }
     if (k === 't') { e.preventDefault(); applyTheme(state.theme === 'day' ? 'night' : 'day'); }
     if (k === 'p') { e.preventDefault(); toggleAuto(); }
 
@@ -1423,7 +1440,12 @@
     $('pick-reverse').addEventListener('click', reversePicked);
 
     $('next-anim').addEventListener('click', nextAnimation);
+    $('prev-anim').addEventListener('click', previousAnimation);
     $('autoplay').addEventListener('click', toggleAuto);
+
+    /* 全屏里的左右小按钮 */
+    $('fs-next').addEventListener('click', nextAnimation);
+    $('fs-prev').addEventListener('click', previousAnimation);
 
     /* 自动播放间隔 */
     var autoRange = $('auto-range');

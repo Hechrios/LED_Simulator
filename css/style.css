@@ -942,6 +942,12 @@ body {
   margin-top: 12px;
 }
 
+.btn-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .btn.is-on {
   background: var(--sig-soft);
   border-color: var(--sig);
@@ -1250,6 +1256,38 @@ body.fs-mode .field-id { font-size: 280px; opacity: 0.05; }
 .exit-fs__arrow { color: var(--sig-text); }
 
 body.fs-mode .exit-fs { display: inline-flex; }
+
+/* 全屏翻页：只在手机 / 触屏的全屏模式出现（桌面用 N / B 键） */
+.fs-nav {
+  display: none;
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 70;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(22, 26, 20, 0.86);
+  color: var(--sig-text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--dur) ease, color var(--dur) ease;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.fs-nav--prev { left: calc(20px + env(safe-area-inset-left)); }
+.fs-nav--next { right: calc(20px + env(safe-area-inset-right)); }
+
+.fs-nav:hover { border-color: var(--sig); }
+
+@media (max-width: 1080px), (hover: none), (pointer: coarse) {
+  body.fs-mode .fs-nav { display: flex; }
+}
 
 /* ---------------- 提示 ---------------- */
 .toast {
