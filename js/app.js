@@ -1142,15 +1142,66 @@
   }
 
   /* --------------------------------------------------------- 全屏 */
+  /* 方向锁只对「真全屏」有效：CSS 覆盖层下 screen.orientation.lock() 不生效，
+     所以进全屏时顺便请求一次原生全屏；不支持的环境（iOS Safari / 桌面）静默忽略。 */
+  function lockLandscape() {
+    try {
+      var so = window.screen && window.screen.orientation;
+      if (so && typeof so.lock === 'function') {
+        var req = so.lock('landscape');
+        if (req && typeof req.catch === 'function') {
+          req.catch(function () { /* 不支持或不允许，保持原方向 */ });
+        }
+      }
+    } catch (err) { /* 忽略 */ }
+  }
+
+  function unlockOrientation() {
+    try {
+      var so = window.screen && window.screen.orientation;
+      if (so && typeof so.unlock === 'function') { so.unlock(); }
+    } catch (err) { /* 忽略 */ }
+  }
+
   function enterFs() {
     document.body.classList.add('fs-mode');
+
+    var root = document.documentElement;
+    var canNative = typeof root.requestFullscreen === 'function';
+
+    if (canNative && !document.fullscreenElement) {
+      var req = null;
+      try {
+        req = root.requestFullscreen();
+      } catch (err) {
+        req = null;                     /* 某些 WebView 会同步抛错 */
+      }
+
+      if (req && typeof req.then === 'function') {
+        req.then(lockLandscape, lockLandscape);   /* 失败也照样尝试锁方向 */
+      } else {
+        lockLandscape();
+      }
+    } else {
+      lockLandscape();
+    }
+
     window.requestAnimationFrame(fit);
     window.setTimeout(fit, 160);
-    toast('全屏中 · 按 ESC 返回');
+    toast('全屏中 · 支持横屏的设备会自动转为横屏 · 按 ESC 返回');
   }
 
   function exitFs() {
     document.body.classList.remove('fs-mode');
+    unlockOrientation();
+
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      try {
+        var out = document.exitFullscreen();
+        if (out && typeof out.catch === 'function') { out.catch(function () {}); }
+      } catch (err) { /* 忽略 */ }
+    }
+
     window.requestAnimationFrame(fit);
   }
 
@@ -1395,6 +1446,20 @@
     $('fs-btn').addEventListener('click', enterFs);
     $('exit-fs').addEventListener('click', exitFs);
     document.addEventListener('keydown', onKey);
+
+    /* 原生全屏被 ESC / F11 / 手势退出时，同步回我们的 CSS 状态 */
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && document.body.classList.contains('fs-mode')) {
+        document.body.classList.remove('fs-mode');
+        unlockOrientation();
+        window.requestAnimationFrame(fit);
+      }
+    });
+
+    /* 转屏后重新算倍率，否则点阵会按旧尺寸绘制 */
+    window.addEventListener('orientationchange', function () {
+      window.setTimeout(fit, 220);
+    });
 
     /* 启动 */
     setColor(state.color);
