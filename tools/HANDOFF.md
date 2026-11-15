@@ -34,9 +34,13 @@ PowerShell 里跑，把输出贴回会话。不要再试图修执行器。
 
 ## 1. 项目位置
 
+> 根目录 `README.md` 是**给使用者**的说明；本文档是**给下一个会话**的交接，
+> 两者受众不同，改功能时两边都要顺手更新。
+
 ```
 D:\Hech\公交地铁\LED模拟器\Self\
 ├── index.html          入口（双击可跑，纯静态零构建）
+├── README.md           给使用者看的说明：功能 / 运行方式 / 快捷键 / 实现要点 / 限制
 ├── css/style.css       Ark UI · endfield · complex，双主题
 ├── fonts/              三份 Unifont OTF（大陆/台湾/日本字形）
 ├── js/
