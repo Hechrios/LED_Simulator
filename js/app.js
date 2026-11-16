@@ -100,6 +100,23 @@
     syncUI();
   }
 
+  /* 滚动起始相位：让句头正好落在「进入方向的边缘」——
+     向左滚 = 句头停在最右列，随后向左进入；
+     向右滚 = 句头停在最左列，随后向右进入。
+     不这么摆的话，向左滚时文字会一上来就整段贴在左边、直接往外出，没有「进入」的过程。 */
+  function scrollPhase() {
+    var lay = anim.layout;
+    var w = lay ? lay.width : 0;
+    if (!w) { return 0; }
+
+    var total = w + anim.gap;
+    if (total <= 0) { return 0; }
+    if (state.dir !== 'left') { return 0; }
+
+    var start = total - (panelCols() - 1);
+    return ((start % total) + total) % total;
+  }
+
   function restart() {
     var mode = effMode();
 
@@ -119,6 +136,7 @@
       anim.phase = 'hold';
       anim.offsetY = 0;
       anim.startX = 0;
+      anim.offsetX = scrollPhase();
     }
   }
 
