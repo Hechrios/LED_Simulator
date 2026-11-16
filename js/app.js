@@ -100,10 +100,10 @@
     syncUI();
   }
 
-  /* 滚动起始相位：让句头正好落在「进入方向的边缘」——
-     向左滚 = 句头停在最右列，随后向左进入；
-     向右滚 = 句头停在最左列，随后向右进入。
-     不这么摆的话，向左滚时文字会一上来就整段贴在左边、直接往外出，没有「进入」的过程。 */
+  /* 滚动起始相位：让「进入端」正好贴在屏幕上，两个方向互为镜像。
+     向左滚 = 句头停最右列，随后头部先进入；
+     向右滚 = 句尾停最左列，随后尾部（句子最右边）先从左边缘冒出来。
+     直接返回 0 的话右向会一上来就把句头摆在最左列，看起来像「已经在那儿了」而不是进入。 */
   function scrollPhase() {
     var lay = anim.layout;
     var w = lay ? lay.width : 0;
@@ -111,9 +111,11 @@
 
     var total = w + anim.gap;
     if (total <= 0) { return 0; }
-    if (state.dir !== 'left') { return 0; }
 
-    var start = total - (panelCols() - 1);
+    var start = (state.dir === 'left')
+      ? total - (panelCols() - 1)   /* 句头（周期 0）落到第 P-1 列 */
+      : w - 1;                      /* 句尾（周期 W-1）落到第 0 列 */
+
     return ((start % total) + total) % total;
   }
 
@@ -1397,6 +1399,8 @@
           });
           renderStations();
         }
+        /* 换方向后从新的「进入端」重新来一遍，而不是就地反向 */
+        restart();
         syncUI();
       });
     });
