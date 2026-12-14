@@ -1223,9 +1223,23 @@ body.fs-mode .stage__top,
 body.fs-mode .stage__foot,
 body.fs-mode .field-scale { display: none; }
 
-body.fs-mode .stage__field { padding: 40px 60px; }
+/* 全屏就是「只看点阵」：装饰板、脚注、外壳内边距统统让位 */
+body.fs-mode .stage__field { padding: 10px; }
 
-body.fs-mode .device { max-width: 1600px; }
+body.fs-mode .device {
+  max-width: none;
+  width: 100%;
+}
+
+body.fs-mode .device__bezel { padding: 8px; }
+
+body.fs-mode .device__window {
+  padding: 8px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+}
+
+body.fs-mode .device__plate,
+body.fs-mode .device__foot { display: none; }
 
 body.fs-mode .field-id { font-size: 280px; opacity: 0.05; }
 

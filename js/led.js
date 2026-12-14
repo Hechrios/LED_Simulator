@@ -91,11 +91,16 @@
 
     var s = Math.floor(Math.min(maxW / cols, maxH / this.rows));
     if (!isFinite(s)) { s = 4; }
-    s = Math.max(1, Math.min(s, 26));
+    s = Math.max(1, Math.min(s, 64));
 
     var dpr = window.devicePixelRatio || 1;
     if (dpr < 1) { dpr = 1; }
     if (dpr > 3) { dpr = 3; }
+
+    /* 画布像素总量上限：全屏时倍率会很大，4K / 高分屏上不设上限会吃爆显存。
+       超预算就逐级降倍率，直到落回可接受范围。 */
+    var budget = 8 * 1024 * 1024;
+    while (s > 1 && cols * s * dpr * this.rows * s * dpr > budget) { s -= 1; }
 
     /* 尺寸没变就什么都不做，避免重复重置画布导致闪烁 */
     if (this.ready && this.cols === cols && this.scale === s && this.dpr === dpr) { return; }

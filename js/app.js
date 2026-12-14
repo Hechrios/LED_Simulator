@@ -253,16 +253,48 @@
   }
 
   /* --------------------------------------------------------- 尺寸自适应 */
+  /* 元素的内边距 + 边框合计（px），用来从可视区里扣掉外壳占位 */
+  function boxChrome(el) {
+    if (!el) { return { x: 0, y: 0 }; }
+    var cs = window.getComputedStyle(el);
+    if (!cs) { return { x: 0, y: 0 }; }
+    var n = function (v) {
+      var f = parseFloat(v);
+      return isFinite(f) ? f : 0;
+    };
+    return {
+      x: n(cs.paddingLeft) + n(cs.paddingRight) + n(cs.borderLeftWidth) + n(cs.borderRightWidth),
+      y: n(cs.paddingTop) + n(cs.paddingBottom) + n(cs.borderTopWidth) + n(cs.borderBottomWidth)
+    };
+  }
+
   function fit() {
     if (!screen) { return; }
 
     var box = $('device-window');
     var field = document.querySelector('.stage__field');
+    var bezel = document.querySelector('.device__bezel');
     var isFs = document.body.classList.contains('fs-mode');
 
-    var maxW = Math.max(160, box.clientWidth - 44);
-    var tall = isFs ? window.innerHeight : (field ? field.clientHeight : window.innerHeight);
-    var maxH = Math.max(96, tall - (isFs ? 260 : 200));
+    var maxW;
+    var maxH;
+
+    if (isFs) {
+      /* 全屏：从 .stage__field 的可视区里逐级扣掉内边距与边框，
+         剩下的全部交给点阵 —— 不再留固定边框，也不受 .device 的 max-width 限制。 */
+      var baseW = field ? field.clientWidth : window.innerWidth;
+      var baseH = field ? field.clientHeight : window.innerHeight;
+      var fp = boxChrome(field);
+      var bp = boxChrome(bezel);
+      var wp = boxChrome(box);
+
+      maxW = Math.max(160, baseW - fp.x - bp.x - wp.x - 2);
+      maxH = Math.max(96, baseH - fp.y - bp.y - wp.y - 2);
+    } else {
+      maxW = Math.max(160, box.clientWidth - 44);
+      var tall = field ? field.clientHeight : window.innerHeight;
+      maxH = Math.max(96, tall - 200);
+    }
 
     screen.setSize(panelCols(), maxW, maxH);
 
